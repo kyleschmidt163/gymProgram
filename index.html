@@ -813,6 +813,7 @@
                     <option value="bodybuilding">Bodybuilding — RPE Compound Focus</option>
                     <option value="shoulder_growth">Bodybuilding — Shoulder Growth Focus</option>
                     <option value="bulgarian_lite">Bulgarian Lite — High Frequency</option>
+                    <option value="coco">Coco — Fixed 4 Week Block</option>
                     <option value="mass_builder">m(ASS) Builder — Glute Focus</option>
                     <option value="mass_builder_plus">m(ASS) Builder+ — Ab &amp; Glute Dominant</option>
                     <option value="peaking_block">Peaking Block — 4 Week Meet Prep</option>
@@ -2056,7 +2057,8 @@
                 shoulder_growth: 'Bodybuilding -- Shoulder Growth Focus',
                 arm_growth: 'Bodybuilding -- Arm Growth Focus',
                 leg_growth: 'Bodybuilding -- Leg Growth Focus',
-                advanced_rpe: 'Powerlifting -- Advanced RPE 4 Day'
+                advanced_rpe: 'Powerlifting -- Advanced RPE 4 Day',
+                coco: 'Coco -- Fixed 4 Week Block'
             };
             const focusName = focusNames[focus] || focus;
             const showDays = ['bodybuilding','powerlifting','rpe_cutting','shoulder_growth','arm_growth'].includes(focus);
@@ -2064,7 +2066,7 @@
             const metaParts = [focusName];
             if (showDays) metaParts.push(days === '3' ? '3 Day' : '4 Day');
             if (showReps) metaParts.push(targetReps + ' Rep Range');
-            metaParts.push(progressGoal === 'reps' ? 'AMRAP Progression' : (focus === 'benchmax' ? '+5kg Bench / +2.5kg Progression' : '+2.5kg Progression'));
+            if (focus !== 'coco') metaParts.push(progressGoal === 'reps' ? 'AMRAP Progression' : (focus === 'benchmax' ? '+5kg Bench / +2.5kg Progression' : '+2.5kg Progression'));
 
             const lines = [];
             lines.push('='.repeat(60));
@@ -2234,6 +2236,9 @@
                 return_to_training: { showDays: false, showRepRange: false, showProgress: false, showLifts: false,
                                     hiddenMain: [],
                                     visibleSec: [] },
+                coco:             { showDays: false, showRepRange: false, showProgress: false, showLifts: false,
+                                    hiddenMain: [],
+                                    visibleSec: [] },
                 rpe_cutting:      { showDays: true,  showRepRange: true , showProgress: false, showLifts: true,
                                     hiddenMain: [],
                                     visibleSec: [] },
@@ -2291,7 +2296,7 @@
 
             // Show options panel only if at least one field is visible
             // Plate step applies to every program that calculates barbell weights.
-            const usesBarbellMath = focus !== 'beginner_machine' && focus !== 'return_to_training';
+            const usesBarbellMath = focus !== 'beginner_machine' && focus !== 'return_to_training' && focus !== 'coco';
             document.getElementById('plateStepGroup').style.display = usesBarbellMath ? '' : 'none';
             document.getElementById('progressWeightOpt').textContent =
                 'More Weight (+' + (isBenchMaxFocus ? '5' : '2.5') + 'kg Week 4)';
@@ -2418,7 +2423,8 @@
                 mass_builder_plus: 'm(ASS) Builder+ — Ab & Glute Dominant',
                 peaking_block: 'Peaking Block — 4 Week Meet Prep', bulgarian_lite: 'Bulgarian Lite — High Frequency',
                 shoulder_growth: 'Bodybuilding — Shoulder Growth Focus', arm_growth: 'Bodybuilding — Arm Growth Focus',
-                leg_growth: 'Bodybuilding — Leg Growth Focus', advanced_rpe: 'Powerlifting — Advanced RPE 4 Day'
+                leg_growth: 'Bodybuilding — Leg Growth Focus', advanced_rpe: 'Powerlifting — Advanced RPE 4 Day',
+                coco: 'Coco — Fixed 4 Week Block'
             };
             const focusName = focusNames[focus] || focus;
             const showDays = ['bodybuilding','powerlifting','rpe_cutting','shoulder_growth','arm_growth'].includes(focus);
@@ -2702,6 +2708,7 @@
             const isLegGrowth   = focus === 'leg_growth';
             const isReturnToTraining = focus === 'return_to_training';
             const isAdvancedRPE = focus === 'advanced_rpe';
+            const isCoco        = focus === 'coco';
 
             PLATE_STEP    = parseFloat(document.getElementById('plateStep').value) === 1.25 ? 1.25 : 2.5;
             ACTIVE_LADDER = isCutting ? cuttingRPE : (isPeaking ? null : (isBenchMax ? benchMaxRPE : weeklyRPE));
@@ -2716,6 +2723,7 @@
             if (isBeginner)            requiredLifts = [];
             else if (isBeginnerFW)     requiredLifts = [];
             else if (isReturnToTraining) requiredLifts = [];
+            else if (isCoco)           requiredLifts = [];
             // Bench Max only ever needs the bench, plus whichever lift the user
             // picked to anchor the leg day. The old list demanded a deadlift max
             // that the program never prescribed (it was only an RDL fallback).
@@ -2822,6 +2830,8 @@
                 html = buildArmGrowthProgram(e1rms, progressGoal, targetReps);
             } else if (isLegGrowth) {
                 html = buildLegGrowthProgram(e1rms, progressGoal, targetReps);
+            } else if (isCoco) {
+                html = buildCocoProgram();
             } else if (isReturnToTraining) {
                 html = buildReturnToTrainingProgram();
             } else if (isAdvancedRPE) {
@@ -4342,6 +4352,111 @@
                 failed under load once, so treating these as a ceiling rather than a checkpoint is the whole point.
             </div>`;
 
+            return html;
+        }
+
+        // ════════════════════════════════════════════════════════════════════════
+        //  COCO · FIXED 4 WEEK BLOCK  (focus: coco)
+        //  Static program: no inputs, every number is written in by hand.
+        //  Main lift top set = 1 set of 4. Back-offs keep the Week 1 gap
+        //  (bench -10, squat -15, deadlift -15, OHP -10) each week.
+        // ════════════════════════════════════════════════════════════════════════
+        const COCO_WEEKS = [
+            { bench: 65,   benchB: 55,   squat: 85,  squatB: 70, dead: 130,   deadB: 115,   ohp: 40,   ohpB: 30,   larsen: 40   },
+            { bench: 70,   benchB: 60,   squat: 90,  squatB: 75, dead: 135,   deadB: 120,   ohp: 42.5, ohpB: 32.5, larsen: 45   },
+            { bench: 72.5, benchB: 62.5, squat: 95,  squatB: 80, dead: 140,   deadB: 125,   ohp: 45,   ohpB: 35,   larsen: 47.5 },
+            { bench: 75,   benchB: 65,   squat: 100, squatB: 85, dead: 142.5, deadB: 127.5, ohp: 50,   ohpB: 40,   larsen: 50   }
+        ];
+
+        function cocoRow(cls, name, presc, label, ss) {
+            const tag = ss ? `<span class="superset-label">Superset</span>`
+                           : (label ? `<span class="exercise-label">${label}</span>` : '');
+            return `<div class="exercise-row"><span class="exercise-name ${cls}">${name}${tag}</span><span class="exercise-prescription">${presc}</span></div>`;
+        }
+        function cocoKg(w) { return `<span class="weight">${w}kg</span>`; }
+        function cocoTop(name, w, amrap) {
+            return cocoRow('main', name, `1×${amrap ? 'AMRAP' : '4'} @ ${cocoKg(w)}`, amrap ? 'AMRAP' : 'Top Set');
+        }
+        function cocoArms() {
+            return cocoRow('superset', 'Incline DB Curl', '3×12', '', true)
+                 + cocoRow('superset', 'DB Skullcrushers', '3×12', '', true);
+        }
+        function cocoDelts() {
+            return cocoRow('accessory', 'Rear Delt Machine Fly', '3×15-20')
+                 + cocoRow('accessory', 'Cable Side Lateral Raise', '3×12 / side');
+        }
+
+        function cocoWeek(w) {
+            const n = COCO_WEEKS[w];
+            const last = w === 3;
+            const d1 = `<div class="day-block">
+                <div class="day-title">Day 1: Bench</div>
+                ${cocoTop('Bench Press', n.bench)}
+                ${cocoRow('backoff', 'Bench Press', `3×6 @ ${cocoKg(n.benchB)}`, 'Back-off · get to work')}
+                <div class="section-divider"></div>
+                ${cocoRow('secondary', 'T-Bar or Chest Supported Row', '3×12')}
+                ${cocoRow('accessory', 'Chest Machine Fly', '3×15', 'light &amp; slow · squeeze in the middle')}
+                ${cocoDelts()}
+                <div class="section-divider"></div>
+                ${cocoArms()}
+            </div>`;
+            const d2 = `<div class="day-block">
+                <div class="day-title">Day 2: Squat</div>
+                ${cocoTop('Squat', n.squat)}
+                ${cocoRow('backoff', 'Squat', `3×8 @ ${cocoKg(n.squatB)}`, 'Back-off')}
+                <div class="section-divider"></div>
+                ${cocoRow('secondary', 'Leg Press', `3×15-30 @ ${cocoKg(100)}`)}
+                ${cocoRow('accessory', 'Quad Extension', '3×12')}
+                ${cocoRow('accessory', 'Hamstring Curl', '3×12')}
+            </div>`;
+            const d3 = `<div class="day-block">
+                <div class="day-title">Day 3: OHP</div>
+                ${cocoTop('OHP', n.ohp)}
+                ${cocoRow('backoff', 'OHP', `2×6 @ ${cocoKg(n.ohpB)}`, 'Back-off')}
+                <div class="section-divider"></div>
+                ${cocoRow('secondary', 'Larsen Press', `3×6-8 @ ${cocoKg(n.larsen)}`)}
+                ${cocoRow('secondary', 'Bent Over Row', '3×8')}
+                ${cocoRow('accessory', 'Lat Pulldown', '3×15')}
+                ${cocoDelts()}
+                <div class="section-divider"></div>
+                ${cocoArms()}
+            </div>`;
+            const d4 = `<div class="day-block">
+                <div class="day-title">Day 4: Deadlift</div>
+                ${cocoTop('Deadlift', n.dead, last)}
+                ${cocoRow('backoff', 'Deadlift', `2×6 @ ${cocoKg(n.deadB)}`, 'Back-off')}
+                <div class="section-divider"></div>
+                ${cocoRow('secondary', 'Leg Press', `3×12-20 @ ${cocoKg(100)}`)}
+                ${cocoRow('accessory', 'Quad Extension', '3×15')}
+                ${cocoRow('accessory', 'Hamstring Curl', '3×15')}
+            </div>`;
+            return d1 + d2 + d3 + d4;
+        }
+
+        function buildCocoProgram() {
+            const badges = ['Base', 'Build', 'Heavy', 'Peak · Dead AMRAP'];
+            let html = '';
+            for (let w = 0; w < 4; w++) {
+                html += `
+                    <div class="week-block week-${w + 1}">
+                        <div class="week-header" onclick="toggleWeek(this)">
+                            <span>Week ${w + 1}</span>
+                            <span class="rpe-badge">${badges[w]}</span>
+                            <span class="toggle-arrow">▼</span>
+                        </div>
+                        <div class="week-content ${w === 0 ? 'open' : ''}">
+                            ${cocoWeek(w)}
+                        </div>
+                    </div>`;
+            }
+            html += `<div class="info-box">
+                <strong>Coco · 4 Week Block.</strong> Fixed numbers, nothing to enter.
+                Each main lift is one top set of 4, then back-offs. Top sets climb every week:
+                Bench 65 → 70 → 72.5 → 75, Squat 85 → 90 → 95 → 100, Deadlift 130 → 135 → 140 → 142.5 (AMRAP in week 4),
+                OHP 40 → 42.5 → 45 → 50, Larsen Press 40 → 45 → 47.5 → 50.
+                <br><br>
+                Accessories stay the same each week: when you hit the top of a rep range on every set, add a little weight next session.
+            </div>`;
             return html;
         }
 
@@ -6177,7 +6292,7 @@
 
         // ---- output banner ----
         const __focusLabels = {
-            return_to_training:'Return to Training · Post-Op', beginner_machine:'Beginner · Machine Only', beginner_freeweights:'Beginner · Free Weights', benchmax:'Bench Max · 4 Day',
+            coco:'Coco · Fixed 4 Week', return_to_training:'Return to Training · Post-Op', beginner_machine:'Beginner · Machine Only', beginner_freeweights:'Beginner · Free Weights', benchmax:'Bench Max · 4 Day',
             arm_growth:'Arm Growth', leg_growth:'Leg Growth', bodybuilding:'RPE Compound',
             shoulder_growth:'Shoulder Growth', bulgarian_lite:'Bulgarian Lite', mass_builder:'m(ASS) Builder',
             mass_builder_plus:'m(ASS) Builder+',
@@ -6186,6 +6301,7 @@
         };
         const programDescriptions = {
             return_to_training: 'Structured return after robotic revision hernia repair with retromuscular mesh. The ramp is governed by intra-abdominal pressure rather than load: mesh gives immediate mechanical strength, but sutured fascia gains meaningful strength around 6 weeks, is largely healed by 3 months and keeps remodelling out to 6-12 months, so bracing is the variable that progresses slowest. Weeks 1-2 are fixed-path machines at genuinely trivial loads. Weeks 3-6 add light free weights you can breathe through. Weeks 7-11 progress load with a soft brace. Weeks 12-18 reintroduce the deadlift, but only after a calendar date you set, with the hard lock-in Valsalva and the belt added last. Loads are percentages of ceiling targets you enter, not of a detrained max.',
+            coco: 'Coco\u2019s fixed 4 week block. Four days: Bench, Squat, OHP + Larsen Press, Deadlift. Each main lift is a top set of 4 plus back-offs, with every weight written in and climbing week to week. Deadlift finishes on an AMRAP in week 4. Nothing to enter, just generate.',
             beginner_freeweights: 'Barbell training for newcomers built on the four main lifts \u2014 squat, bench, deadlift and overhead press, one per day across 4 days. You add a little weight each week (2.5kg on squat/deadlift, 1.25kg on bench/OHP), with simple free-weight accessories after the main lift. Week 4 is an AMRAP test week; Week 5 is a deload. Don\u2019t know a lift? Tap \u201cDon\u2019t know\u201d and it\u2019s prescribed by feel instead.',
             beginner_machine: 'Machine-only full-body training for newcomers. Push/Pull and Legs/Core across 4 days, with RPE rising over the block, an AMRAP test week, then a deload — built around safe form and steady progression.',
             benchmax: 'A bench-specialisation block built to push your bench press, with supporting pressing and back volume around it. 4 days a week.',
@@ -6216,7 +6332,7 @@
             if(showReps) chips.push(reps+' reps');
             const weeks = output.querySelectorAll('.week-block').length;
             chips.push(weeks+' weeks');
-            chips.push(goal==='reps'?'AMRAP':'+kg');
+            if(focus!=='coco') chips.push(goal==='reps'?'AMRAP':'+kg');
             const banner = document.createElement('div');
             banner.className = 'output-banner';
             banner.innerHTML = '<span>'+(__focusLabels[focus]||'Program')+'</span>'+
@@ -6224,7 +6340,9 @@
             output.insertBefore(banner, output.firstChild);
             const hint = document.createElement('div');
             hint.className = 'output-hint';
-            hint.textContent = 'Tap a set to check it off · tap a weight for plates · “failed set?” recalcs the program from a missed top set';
+            hint.textContent = FAIL_RECALC_PROGRAMS.includes(focus)
+                ? 'Tap a set to check it off · tap a weight for plates · “failed set?” recalcs the program from a missed top set'
+                : 'Tap a set to check it off · tap a weight for plates';
             output.insertBefore(hint, banner.nextSibling);
         }
 
